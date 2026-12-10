@@ -1,0 +1,11 @@
+[project]
+name = "mdtoc-refresher"
+version = "0.1.0"
+description = "Refresh Markdown tables of contents between marker comments."
+requires-python = ">=3.10"
+authors = [{ name = "icewarty" }]
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+mdtoc = "mdtoc:main"
