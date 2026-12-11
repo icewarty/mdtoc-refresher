@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-'''Collect Markdown headings and build a table of contents.'''
+'''Refresh a Markdown table of contents between marker comments.'''
 
 from __future__ import annotations
 
+import argparse
 import re
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Sequence
 
 DEFAULT_START = '<!-- TOC -->'
@@ -93,3 +96,53 @@ def refresh_text(text: str, start: str = DEFAULT_START, end: str = DEFAULT_END) 
     headings = iter_headings(text.splitlines(keepends=True))
     toc = build_toc(headings)
     return replace_section(text, toc, start, end)
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog='mdtoc',
+        description='Insert or refresh a Markdown table of contents between markers.',
+    )
+    parser.add_argument('path', type=Path, help='Markdown file to update')
+    parser.add_argument(
+        '--check',
+        action='store_true',
+        help='report a stale table of contents without writing the file',
+    )
+    parser.add_argument('--start-marker', default=DEFAULT_START)
+    parser.add_argument('--end-marker', default=DEFAULT_END)
+    return parser.parse_args(argv)
+
+
+def run(args: argparse.Namespace) -> int:
+    try:
+        original = args.path.read_text(encoding='utf-8')
+    except OSError as exc:
+        print(f'mdtoc: cannot read {args.path}: {exc}', file=sys.stderr)
+        return 2
+    try:
+        updated, changed = refresh_text(original, args.start_marker, args.end_marker)
+    except ValueError as exc:
+        print(f'mdtoc: {exc}', file=sys.stderr)
+        return 2
+    if not changed:
+        print(f'{args.path}: table of contents is current')
+        return 0
+    if args.check:
+        print(f'{args.path}: table of contents is stale')
+        return 1
+    try:
+        args.path.write_text(updated, encoding='utf-8')
+    except OSError as exc:
+        print(f'mdtoc: cannot write {args.path}: {exc}', file=sys.stderr)
+        return 2
+    print(f'{args.path}: table of contents updated')
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    return run(parse_args(argv))
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
